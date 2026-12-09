@@ -27,8 +27,12 @@ jobs:
       - name: Create Flutter project
         run: flutter create aquasense
 
-      - name: Copy AquaSense dashboard
-        run: cp lib/main.dart aquasense/lib/main.dart
+      - name: Copy app code and logo
+        run: |
+          cp lib/main.dart aquasense/lib/main.dart
+          mkdir -p aquasense/assets
+          cp assets/aquasense_logo.png aquasense/assets/aquasense_logo.png
+          sed -i '/uses-material-design: true/a\  assets:\n    - assets/aquasense_logo.png' aquasense/pubspec.yaml
 
       - name: Build APK
         run: |
