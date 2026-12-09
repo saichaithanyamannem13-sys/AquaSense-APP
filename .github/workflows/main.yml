@@ -34,6 +34,19 @@ jobs:
           cp assets/aquasense_logo.png aquasense/assets/aquasense_logo.png
           sed -i '/uses-material-design: true/a\  assets:\n    - assets/aquasense_logo.png' aquasense/pubspec.yaml
 
+      - name: Generate AquaSense app icon
+        run: |
+          cd aquasense
+          flutter pub add --dev flutter_launcher_icons:0.13.1
+          cat > flutter_launcher_icons.yaml <<'EOF'
+          flutter_launcher_icons:
+            android: true
+            ios: false
+            image_path: "assets/aquasense_logo.png"
+            min_sdk_android: 21
+          EOF
+          dart run flutter_launcher_icons
+
       - name: Build APK
         run: |
           cd aquasense
