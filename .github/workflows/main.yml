@@ -1,3 +1,4 @@
+
 name: AquaSense APK Build
 
 on:
@@ -21,15 +22,22 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
+          channel: stable
 
-      - name: Build AquaSense APK
+      - name: Create Flutter project
+        run: flutter create aquasense
+
+      - name: Copy AquaSense dashboard
+        run: cp lib/main.dart aquasense/lib/main.dart
+
+      - name: Build APK
         run: |
-          flutter create aquasense
           cd aquasense
+          flutter pub get
           flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AquaSense-APK
+          name: AquaSense-Dashboard-APK
           path: aquasense/build/app/outputs/flutter-apk/app-release.apk
