@@ -7,10 +7,10 @@ void main() {
   runApp(const AquaSenseApp());
 }
 
-const Color navy = Color(0xFF071426);
-const Color panel = Color(0xFF10243B);
-const Color cyan = Color(0xFF18D8E8);
-const Color muted = Color(0xFF91A9C0);
+const Color bg = Color(0xFF07111F);
+const Color panel = Color(0xFF101F32);
+const Color cyan = Color(0xFF20D9F3);
+const Color muted = Color(0xFF8FA6BD);
 
 class AquaSenseApp extends StatelessWidget {
   const AquaSenseApp({super.key});
@@ -22,10 +22,16 @@ class AquaSenseApp extends StatelessWidget {
       title: 'AquaSense',
       theme: ThemeData(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: navy,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: cyan,
-          brightness: Brightness.dark,
+        scaffoldBackgroundColor: bg,
+        colorScheme: const ColorScheme.dark(
+          primary: cyan,
+          secondary: cyan,
+          surface: panel,
+        ),
+        sliderTheme: const SliderThemeData(
+          activeTrackColor: cyan,
+          thumbColor: cyan,
+          inactiveTrackColor: Color(0xFF294057),
         ),
         useMaterial3: true,
       ),
@@ -58,7 +64,7 @@ class _DashboardState extends State<Dashboard>
   int runtime = 0;
 
   final math.Random random = math.Random();
-  final List<double> history = [65, 68, 66, 70, 69, 72];
+  final List<double> history = [65, 68, 66, 70, 72, 69, 73, 72, 75, 72, 74, 72];
 
   @override
   void initState() {
@@ -71,66 +77,42 @@ class _DashboardState extends State<Dashboard>
 
     timer = Timer.periodic(const Duration(seconds: 3), (_) {
       if (!mounted) return;
+
       setState(() {
         if (demoMode) {
-          water += random.nextDouble() * 8 - 4;
-          water = water.clamp(5, 100).toDouble();
-          turbidity = (turbidity + random.nextDouble() * 10 - 5)
-              .clamp(5, 100).toDouble();
+          water = (water + random.nextDouble() * 6 - 3).clamp(5, 100);
+          turbidity = (turbidity + random.nextDouble() * 8 - 4).clamp(0, 100);
           raining = random.nextInt(5) == 0;
         }
 
-        updatePump();
+        if (autoPump) {
+          if (water <= 30 && !overflow) {
+            pumpOn = true;
+          } else if (water >= 85 || overflow) {
+            pumpOn = false;
+          }
+        }
+
+        if (overflow) {
+          pumpOn = false;
+        }
 
         if (pumpOn) {
           runtime += 3;
-          water = (water - 1.2).clamp(0, 100).toDouble();
+          if (demoMode) {
+            water = (water + 1.5).clamp(0, 100);
+          }
         } else if (demoMode) {
-          usage += 0.2;
+          usage += random.nextDouble() * 0.5;
+          water = (water - 0.5).clamp(0, 100);
         }
 
-        if (history.length >= 12) {
+        history.add(water);
+        if (history.length > 12) {
           history.removeAt(0);
         }
-        history.add(water);
       });
     });
-  }
-
-  void updatePump() {
-    if (overflow) {
-      pumpOn = false;
-      return;
-    }
-
-    if (autoPump) {
-      if (water <= 30) pumpOn = true;
-      if (water >= 85) pumpOn = false;
-    }
-  }
-
-  void setWater(double value) {
-    setState(() {
-      water = value;
-      updatePump();
-    });
-  }
-
-  void setPump(bool value) {
-    setState(() {
-      if (!autoPump && !overflow) {
-        pumpOn = value;
-      }
-    });
-  }
-
-  String get pumpRuntime {
-    final h = runtime ~/ 3600;
-    final m = (runtime % 3600) ~/ 60;
-    final s = runtime % 60;
-    return '${h.toString().padLeft(2, '0')}:'
-        '${m.toString().padLeft(2, '0')}:'
-        '${s.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -140,53 +122,51 @@ class _DashboardState extends State<Dashboard>
     super.dispose();
   }
 
+  String get runtimeText {
+    final h = runtime ~/ 3600;
+    final m = (runtime % 3600) ~/ 60;
+    final s = runtime % 60;
+    return '${h.toString().padLeft(2, '0')}:'
+        '${m.toString().padLeft(2, '0')}:'
+        '${s.toString().padLeft(2, '0')}';
+  }
+
+  void togglePump() {
+    setState(() {
+      if (overflow) {
+        pumpOn = false;
+      } else {
+        pumpOn = !pumpOn;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+          padding: const EdgeInsets.all(18),
           children: [
             header(),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             modeCard(),
             const SizedBox(height: 18),
             waterCard(),
-            const SizedBox(height: 18),
-            overviewCard(),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
+            overviewGrid(),
+            const SizedBox(height: 16),
             pumpCard(),
-            const SizedBox(height: 18),
-            manualCard(),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
+            if (!demoMode) manualControls(),
+            if (!demoMode) const SizedBox(height: 16),
             historyCard(),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
+            runtimeCard(),
+            const SizedBox(height: 16),
             alertsCard(),
-            const SizedBox(height: 24),
-            const Center(
-              child: Column(
-                children: [
-                  Text(
-                    'AquaSense',
-                    style: TextStyle(
-                      color: cyan,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  SizedBox(height: 5),
-                  Text(
-                    'Designed by Sai & TEAM',
-                    style: TextStyle(color: muted, fontSize: 12),
-                  ),
-                  SizedBox(height: 5),
-                  Text(
-                    'Smart Water Monitoring System',
-                    style: TextStyle(color: muted, fontSize: 10),
-                  ),
-                ],
-              ),
-            ),
+            const SizedBox(height: 22),
+            footer(),
           ],
         ),
       ),
@@ -196,46 +176,58 @@ class _DashboardState extends State<Dashboard>
   Widget header() {
     return Row(
       children: [
-        Container(
-          width: 54,
-          height: 54,
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: panel,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: cyan.withOpacity(0.35)),
-          ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
           child: Image.asset(
             'assets/aquasense_logo.png',
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(
-              Icons.water_drop_rounded,
-              color: cyan,
-              size: 34,
+            width: 58,
+            height: 58,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                color: panel,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.water_drop, color: cyan, size: 34),
             ),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 13),
         const Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'AquaSense',
-                style: TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                ),
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               ),
               Text(
-                'Intelligent Water Management',
-                style: TextStyle(color: muted, fontSize: 11),
+                'SMART WATER MANAGEMENT',
+                style: TextStyle(
+                  fontSize: 10,
+                  letterSpacing: 2,
+                  color: muted,
+                ),
               ),
             ],
           ),
         ),
-        const Icon(Icons.wifi_rounded, color: cyan),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: const Color(0xFF123B3C),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.circle, size: 8, color: Colors.greenAccent),
+              SizedBox(width: 6),
+              Text('ONLINE', style: TextStyle(fontSize: 10)),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -245,24 +237,27 @@ class _DashboardState extends State<Dashboard>
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF12344D), Color(0xFF10243B)],
+          colors: [Color(0xFF12334A), Color(0xFF102238)],
         ),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: cyan.withOpacity(0.2)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.tune_rounded, color: cyan, size: 25),
+          const Icon(Icons.tune, color: cyan, size: 27),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Operating Mode',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
                 Text(
-                  demoMode ? 'Automatic Demo' : 'Manual Control',
-                  style: const TextStyle(color: muted, fontSize: 12),
+                  demoMode ? 'Automatic Demo Mode' : 'Manual Control Mode',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 3),
+                const Text(
+                  'Switch between demo and manual control',
+                  style: TextStyle(color: muted, fontSize: 11),
                 ),
               ],
             ),
@@ -273,7 +268,9 @@ class _DashboardState extends State<Dashboard>
             onChanged: (value) {
               setState(() {
                 demoMode = value;
-                updatePump();
+                if (!value) {
+                  pumpOn = false;
+                }
               });
             },
           ),
@@ -288,50 +285,58 @@ class _DashboardState extends State<Dashboard>
       decoration: BoxDecoration(
         color: panel,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: cyan.withOpacity(0.18)),
+        border: Border.all(color: cyan.withOpacity(0.13)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.water_drop_rounded, color: cyan),
+              Icon(Icons.water_drop, color: cyan),
               SizedBox(width: 8),
-              Text('Tank Water Level',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                'Tank Water Level',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               Spacer(),
-              Icon(Icons.auto_awesome, color: cyan, size: 17),
+              Icon(Icons.waves, color: muted),
             ],
           ),
           const SizedBox(height: 18),
-          SizedBox(
-            height: 190,
-            width: 190,
+          Center(
             child: AnimatedBuilder(
               animation: waveController,
               builder: (context, child) {
                 return CustomPaint(
+                  size: const Size(220, 220),
                   painter: WaterTankPainter(
-                    level: water / 100,
+                    level: water,
                     animation: waveController.value,
                   ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${water.toStringAsFixed(0)}%',
-                          style: const TextStyle(
-                            fontSize: 37,
-                            fontWeight: FontWeight.bold,
+                  child: SizedBox(
+                    width: 220,
+                    height: 220,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${water.toStringAsFixed(0)}%',
+                            style: const TextStyle(
+                              fontSize: 38,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        const Text('WATER LEVEL',
+                          const Text(
+                            'WATER LEVEL',
                             style: TextStyle(
                               color: muted,
                               fontSize: 10,
-                              letterSpacing: 1.5,
-                            )),
-                      ],
+                              letterSpacing: 2,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
@@ -342,93 +347,113 @@ class _DashboardState extends State<Dashboard>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('0%', style: TextStyle(color: muted)),
+              const Text('Tank capacity', style: TextStyle(color: muted)),
               Text(
-                water >= 85 ? 'Tank Almost Full' :
-                water <= 30 ? 'Low Water Level' : 'Normal Level',
+                '${(water * 7.854).toStringAsFixed(1)} / 785.4 L',
                 style: const TextStyle(
                   color: cyan,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const Text('100%', style: TextStyle(color: muted)),
             ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: water / 100,
+              minHeight: 9,
+              backgroundColor: const Color(0xFF263B50),
+              valueColor: const AlwaysStoppedAnimation(cyan),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget overviewCard() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget overviewGrid() {
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.55,
       children: [
-        const Text('System Overview',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(child: infoTile(
-              Icons.opacity_rounded,
-              'Turbidity',
-              '${turbidity.toStringAsFixed(0)}%',
-              turbidity >= 60 ? Colors.orange : cyan,
-            )),
-            const SizedBox(width: 10),
-            Expanded(child: infoTile(
-              Icons.cloud_rounded,
-              'Rain Status',
-              raining ? 'Detected' : 'No Rain',
-              raining ? cyan : muted,
-            )),
-          ],
+        smallCard(
+          'Turbidity',
+          '${turbidity.toStringAsFixed(0)}%',
+          Icons.opacity,
+          turbidity >= 60 ? Colors.orangeAccent : cyan,
+          turbidity >= 60 ? 'Cloudy water' : 'Clear reading',
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(child: infoTile(
-              Icons.water_damage_rounded,
-              'Overflow',
-              overflow ? 'Detected' : 'Normal',
-              overflow ? Colors.redAccent : cyan,
-            )),
-            const SizedBox(width: 10),
-            Expanded(child: infoTile(
-              Icons.water_rounded,
-              'Usage',
-              '${usage.toStringAsFixed(1)} L',
-              cyan,
-            )),
-          ],
+        smallCard(
+          'Rain Status',
+          raining ? 'Detected' : 'No Rain',
+          Icons.cloud,
+          raining ? Colors.lightBlueAccent : muted,
+          'Rain sensor',
+        ),
+        smallCard(
+          'Overflow',
+          overflow ? 'WARNING' : 'Normal',
+          Icons.warning_amber_rounded,
+          overflow ? Colors.redAccent : Colors.greenAccent,
+          'Tank protection',
+        ),
+        smallCard(
+          'Water Usage',
+          '${usage.toStringAsFixed(1)} L',
+          Icons.water,
+          cyan,
+          'Estimated usage',
         ),
       ],
     );
   }
 
-  Widget infoTile(IconData icon, String title, String value, Color color) {
+  Widget smallCard(
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+    String subtitle,
+  ) {
     return Container(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: panel,
         borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(height: 12),
-          Text(title, style: const TextStyle(color: muted, fontSize: 11)),
-          const SizedBox(height: 4),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 350),
-            child: Text(
-              value,
-              key: ValueKey(value),
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
+          Row(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(color: muted, fontSize: 12),
+                ),
               ),
+            ],
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+              color: color,
             ),
+          ),
+          Text(
+            subtitle,
+            style: const TextStyle(color: muted, fontSize: 10),
           ),
         ],
       ),
@@ -440,98 +465,118 @@ class _DashboardState extends State<Dashboard>
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: panel,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: pumpOn ? cyan.withOpacity(0.65) : Colors.white10,
-        ),
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: cyan.withOpacity(0.13)),
       ),
       child: Column(
         children: [
           Row(
             children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 400),
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: pumpOn
-                      ? cyan.withOpacity(0.2)
-                      : Colors.white.withOpacity(0.06),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.water_pump_rounded,
-                  color: pumpOn ? cyan : muted,
-                  size: 27,
-                ),
+              Icon(
+                Icons.power_settings_new,
+                color: pumpOn ? Colors.greenAccent : muted,
+                size: 28,
               ),
-              const SizedBox(width: 12),
-              Expanded(
+              const SizedBox(width: 10),
+              const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Water Pump',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      child: Text(
-                        pumpOn ? 'PUMP RUNNING' : 'PUMP STOPPED',
-                        key: ValueKey(pumpOn),
-                        style: TextStyle(
-                          color: pumpOn ? cyan : muted,
-                          fontSize: 11,
-                        ),
-                      ),
+                    Text(
+                      'Water Pump',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      'Pump operating status',
+                      style: TextStyle(color: muted, fontSize: 11),
                     ),
                   ],
                 ),
               ),
-              Switch(
-                value: autoPump,
-                activeColor: cyan,
-                onChanged: (value) {
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: pumpOn
+                      ? Colors.green.withOpacity(0.15)
+                      : Colors.red.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  pumpOn ? 'RUNNING' : 'STOPPED',
+                  style: TextStyle(
+                    color: pumpOn ? Colors.greenAccent : Colors.redAccent,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 28, color: Color(0xFF263B50)),
+          Row(
+            children: [
+              const Text('Control mode', style: TextStyle(color: muted)),
+              const Spacer(),
+              ChoiceChip(
+                label: const Text('AUTO'),
+                selected: autoPump,
+                selectedColor: cyan.withOpacity(0.25),
+                onSelected: (value) {
                   setState(() {
-                    autoPump = value;
-                    updatePump();
+                    autoPump = true;
+                    if (water <= 30 && !overflow) pumpOn = true;
+                    if (water >= 85 || overflow) pumpOn = false;
+                  });
+                },
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                label: const Text('MANUAL'),
+                selected: !autoPump,
+                selectedColor: cyan.withOpacity(0.25),
+                onSelected: (value) {
+                  setState(() {
+                    autoPump = false;
                   });
                 },
               ),
             ],
           ),
-          const Divider(color: Colors.white12, height: 25),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(autoPump ? 'AUTO CONTROL' : 'MANUAL CONTROL',
-                  style: const TextStyle(color: muted, fontSize: 11)),
-              Text('Runtime  $pumpRuntime',
-                  style: const TextStyle(color: cyan, fontSize: 12)),
-            ],
-          ),
-          if (!autoPump) ...[
-            const SizedBox(height: 12),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: overflow ? null : () => setPump(!pumpOn),
-                style: FilledButton.styleFrom(
-                  backgroundColor: pumpOn ? Colors.redAccent : cyan,
-                  foregroundColor: navy,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+          const SizedBox(height: 14),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 350),
+            width: double.infinity,
+            height: 52,
+            child: FilledButton.icon(
+              onPressed: autoPump ? null : togglePump,
+              style: FilledButton.styleFrom(
+                backgroundColor:
+                    pumpOn ? Colors.redAccent : const Color(0xFF087F9B),
+                disabledBackgroundColor: const Color(0xFF263B50),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                icon: Icon(
-                  pumpOn ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                ),
-                label: Text(pumpOn ? 'STOP PUMP' : 'START PUMP'),
+              ),
+              icon: Icon(
+                pumpOn ? Icons.stop_circle : Icons.play_circle_fill,
+              ),
+              label: Text(
+                autoPump
+                    ? 'AUTOMATIC CONTROL ACTIVE'
+                    : pumpOn
+                        ? 'STOP PUMP'
+                        : 'START PUMP',
               ),
             ),
-          ],
+          ),
           if (overflow)
             const Padding(
               padding: EdgeInsets.only(top: 10),
               child: Text(
-                'Overflow detected — pump locked OFF',
+                'Pump disabled: overflow detected!',
                 style: TextStyle(color: Colors.redAccent, fontSize: 12),
               ),
             ),
@@ -540,94 +585,76 @@ class _DashboardState extends State<Dashboard>
     );
   }
 
-  Widget manualCard() {
-    return AnimatedOpacity(
-      opacity: demoMode ? 0.45 : 1,
-      duration: const Duration(milliseconds: 300),
-      child: Container(
-        padding: const EdgeInsets.all(17),
-        decoration: BoxDecoration(
-          color: panel,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Manual Sensor Controls',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 5),
-            const Text('Turn off Automatic Demo to adjust values.',
-                style: TextStyle(color: muted, fontSize: 11)),
-            const SizedBox(height: 18),
-            sliderControl(
-              'Water Level',
-              water,
-              '%',
-              (v) => setWater(v),
-            ),
-            sliderControl(
-              'Turbidity',
-              turbidity,
-              '%',
-              (v) => setState(() => turbidity = v),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: cyan,
-              title: const Text('Rain Detected',
-                  style: TextStyle(fontSize: 13)),
-              value: raining,
-              onChanged: demoMode
-                  ? null
-                  : (v) => setState(() => raining = v),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              activeColor: Colors.redAccent,
-              title: const Text('Overflow Sensor',
-                  style: TextStyle(fontSize: 13)),
-              value: overflow,
-              onChanged: demoMode
-                  ? null
-                  : (v) {
-                      setState(() {
-                        overflow = v;
-                        updatePump();
-                      });
-                    },
-            ),
-          ],
-        ),
+  Widget manualControls() {
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(19),
       ),
-    );
-  }
-
-  Widget sliderControl(
-    String title,
-    double value,
-    String unit,
-    ValueChanged<double> onChanged,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(title, style: const TextStyle(fontSize: 13)),
-            Text('${value.toStringAsFixed(0)}$unit',
-                style: const TextStyle(color: cyan)),
-          ],
-        ),
-        Slider(
-          value: value.clamp(0, 100),
-          min: 0,
-          max: 100,
-          activeColor: cyan,
-          inactiveColor: Colors.white12,
-          onChanged: demoMode ? null : onChanged,
-        ),
-      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.settings, color: cyan),
+              SizedBox(width: 8),
+              Text(
+                'Manual Sensor Controls',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Water level'),
+              Text('${water.toStringAsFixed(0)}%', style: const TextStyle(color: cyan)),
+            ],
+          ),
+          Slider(
+            value: water,
+            min: 0,
+            max: 100,
+            onChanged: (value) => setState(() => water = value),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Turbidity'),
+              Text('${turbidity.toStringAsFixed(0)}%', style: const TextStyle(color: cyan)),
+            ],
+          ),
+          Slider(
+            value: turbidity,
+            min: 0,
+            max: 100,
+            onChanged: (value) => setState(() => turbidity = value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Rain detected'),
+            secondary: const Icon(Icons.cloud, color: cyan),
+            value: raining,
+            activeColor: cyan,
+            onChanged: (value) => setState(() => raining = value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Overflow detected'),
+            secondary: const Icon(Icons.warning_amber, color: Colors.orange),
+            value: overflow,
+            activeColor: cyan,
+            onChanged: (value) {
+              setState(() {
+                overflow = value;
+                if (overflow) pumpOn = false;
+              });
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -636,22 +663,84 @@ class _DashboardState extends State<Dashboard>
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: panel,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(19),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Water Level History',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const Row(
+            children: [
+              Icon(Icons.show_chart, color: cyan),
+              SizedBox(width: 8),
+              Text(
+                'Water Level History',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
           const SizedBox(height: 5),
-          const Text('Recent readings',
-              style: TextStyle(color: muted, fontSize: 11)),
-          const SizedBox(height: 20),
+          const Text(
+            'Recent readings • Demo history',
+            style: TextStyle(color: muted, fontSize: 11),
+          ),
+          const SizedBox(height: 15),
           SizedBox(
-            height: 115,
+            height: 130,
             width: double.infinity,
             child: CustomPaint(
-              painter: HistoryPainter(List<double>.from(history)),
+              painter: HistoryPainter(history),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Older', style: TextStyle(color: muted, fontSize: 10)),
+              Text('Latest', style: TextStyle(color: muted, fontSize: 10)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget runtimeCard() {
+    return Container(
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: cyan.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.timer, color: cyan, size: 27),
+          ),
+          const SizedBox(width: 13),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pump Running Time', style: TextStyle(color: muted)),
+                SizedBox(height: 5),
+                Text(
+                  'Total session runtime',
+                  style: TextStyle(fontSize: 11, color: muted),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            runtimeText,
+            style: const TextStyle(
+              fontSize: 20,
+              color: cyan,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ],
@@ -660,46 +749,128 @@ class _DashboardState extends State<Dashboard>
   }
 
   Widget alertsCard() {
-    final messages = <String>[];
-    if (water <= 30) messages.add('Low water level detected');
-    if (water >= 90) messages.add('Tank is almost full');
-    if (turbidity >= 60) messages.add('High turbidity reading');
-    if (overflow) messages.add('Overflow detected — pump stopped');
-    if (messages.isEmpty) messages.add('All systems operating normally');
+    final List<Map<String, dynamic>> alerts = [];
+
+    if (overflow) {
+      alerts.add({
+        'title': 'Tank overflow detected',
+        'subtitle': 'Pump has been stopped for safety.',
+        'icon': Icons.warning,
+        'color': Colors.redAccent,
+      });
+    }
+
+    if (water <= 30) {
+      alerts.add({
+        'title': 'Low water level',
+        'subtitle': 'Water level is below 30%.',
+        'icon': Icons.water_drop,
+        'color': Colors.orangeAccent,
+      });
+    }
+
+    if (turbidity >= 60) {
+      alerts.add({
+        'title': 'High turbidity reading',
+        'subtitle': 'Water appears cloudy in this demo.',
+        'icon': Icons.opacity,
+        'color': Colors.orangeAccent,
+      });
+    }
+
+    if (alerts.isEmpty) {
+      alerts.add({
+        'title': 'All systems normal',
+        'subtitle': 'No active alerts at the moment.',
+        'icon': Icons.check_circle,
+        'color': Colors.greenAccent,
+      });
+    }
 
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: panel,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(19),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.notifications_active_rounded, color: cyan),
-              SizedBox(width: 9),
-              Text('Smart Alerts',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              Icon(Icons.notifications_active, color: cyan),
+              SizedBox(width: 8),
+              Text(
+                'Smart Alerts',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          ...messages.map((message) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                const Icon(Icons.circle, color: cyan, size: 7),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(message,
-                      style: const TextStyle(fontSize: 12, color: muted)),
-                ),
-              ],
+          ...alerts.map(
+            (alert) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  Icon(alert['icon'] as IconData,
+                      color: alert['color'] as Color),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          alert['title'] as String,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          alert['subtitle'] as String,
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          )),
+          ),
         ],
       ),
+    );
+  }
+
+  Widget footer() {
+    return const Column(
+      children: [
+        Icon(Icons.water_drop, color: cyan, size: 25),
+        SizedBox(height: 7),
+        Text(
+          'AquaSense',
+          style: TextStyle(
+            color: cyan,
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
+          ),
+        ),
+        SizedBox(height: 5),
+        Text(
+          'Designed by Sai & TEAM',
+          style: TextStyle(color: muted, fontSize: 12),
+        ),
+        SizedBox(height: 4),
+        Text(
+          'SMART WATER MONITORING SYSTEM',
+          style: TextStyle(
+            color: muted,
+            fontSize: 9,
+            letterSpacing: 1.5,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -708,74 +879,86 @@ class WaterTankPainter extends CustomPainter {
   final double level;
   final double animation;
 
-  WaterTankPainter({required this.level, required this.animation});
+  WaterTankPainter({
+    required this.level,
+    required this.animation,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 7;
-    final circle = Rect.fromCircle(center: center, radius: radius);
+    final rect = Rect.fromLTWH(12, 8, size.width - 24, size.height - 16);
+    final tank = RRect.fromRectAndRadius(
+      rect,
+      const Radius.circular(35),
+    );
 
-    final border = Paint()
-      ..color = cyan.withOpacity(0.7)
+    final borderPaint = Paint()
+      ..color = cyan.withOpacity(0.65)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
 
-    canvas.drawCircle(center, radius, border);
+    canvas.drawRRect(tank, borderPaint);
 
     canvas.save();
-    canvas.clipPath(Path()..addOval(circle));
+    canvas.clipRRect(tank);
 
-    final waterHeight = size.height * (1 - level);
+    final waterHeight = rect.height * (level / 100);
+    final waterTop = rect.bottom - waterHeight;
+
     final waterPaint = Paint()
       ..shader = const LinearGradient(
-        colors: [Color(0xFF0A8EBE), Color(0xFF18D8E8)],
-        begin: Alignment.bottomCenter,
-        end: Alignment.topCenter,
-      ).createShader(Offset.zero & size);
+        colors: [Color(0xFF16DDF4), Color(0xFF0877B7)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ).createShader(rect);
 
-    final path = Path();
-    for (double x = 0; x <= size.width; x++) {
-      final wave = math.sin((x / size.width * 2 * math.pi) +
-              animation * 2 * math.pi) * 5;
-      final y = waterHeight + wave;
-      if (x == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
+    final path = Path()..moveTo(rect.left, waterTop);
+
+    for (double x = 0; x <= rect.width; x += 3) {
+      final y = waterTop +
+          math.sin((x / rect.width * math.pi * 2) + animation * math.pi * 2) *
+              5;
+      path.lineTo(rect.left + x, y);
     }
-    path.lineTo(size.width, size.height);
-    path.lineTo(0, size.height);
-    path.close();
+
+    path
+      ..lineTo(rect.right, rect.bottom)
+      ..lineTo(rect.left, rect.bottom)
+      ..close();
 
     canvas.drawPath(path, waterPaint);
     canvas.restore();
-    canvas.drawCircle(center, radius, border);
+
+    canvas.drawRRect(tank, borderPaint);
   }
 
   @override
-  bool shouldRepaint(covariant WaterTankPainter oldDelegate) => true;
+  bool shouldRepaint(covariant WaterTankPainter oldDelegate) {
+    return oldDelegate.level != level ||
+        oldDelegate.animation != animation;
+  }
 }
 
 class HistoryPainter extends CustomPainter {
   final List<double> values;
+
   HistoryPainter(this.values);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final grid = Paint()
-      ..color = Colors.white12
+    final gridPaint = Paint()
+      ..color = Colors.white.withOpacity(0.08)
       ..strokeWidth = 1;
 
-    for (int i = 0; i < 4; i++) {
-      final y = size.height * i / 3;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    for (int i = 0; i <= 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
 
     if (values.length < 2) return;
 
     final points = <Offset>[];
+
     for (int i = 0; i < values.length; i++) {
       final x = size.width * i / (values.length - 1);
       final y = size.height -
@@ -784,22 +967,38 @@ class HistoryPainter extends CustomPainter {
     }
 
     final path = Path()..moveTo(points.first.dx, points.first.dy);
+
     for (int i = 1; i < points.length; i++) {
       path.lineTo(points[i].dx, points[i].dy);
     }
 
-    final line = Paint()
+    final fillPath = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        colors: [
+          cyan.withOpacity(0.3),
+          cyan.withOpacity(0.01),
+        ],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ).createShader(Offset.zero & size);
+
+    canvas.drawPath(fillPath, fillPaint);
+
+    final linePaint = Paint()
       ..color = cyan
-      ..strokeWidth = 3
+      ..strokeWidth = 2.5
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawPath(path, line);
+    canvas.drawPath(path, linePaint);
 
-    final dot = Paint()..color = cyan;
-    for (final point in points) {
-      canvas.drawCircle(point, 3, dot);
-    }
+    final dotPaint = Paint()..color = Colors.white;
+    canvas.drawCircle(points.last, 4, dotPaint);
   }
 
   @override
