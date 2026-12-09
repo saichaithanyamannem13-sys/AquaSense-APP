@@ -71,7 +71,7 @@ class Dashboard extends StatelessWidget {
               ),
               const SizedBox(height: 22),
 
-              // Water level card
+              // Tank water level
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(22),
@@ -136,7 +136,7 @@ class Dashboard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: infoCard(
-                      Icons.water_pump,
+                      Icons.power_settings_new,
                       'Pump Status',
                       'ON',
                       Colors.greenAccent,
@@ -185,66 +185,18 @@ class Dashboard extends StatelessWidget {
                   )),
               const SizedBox(height: 14),
 
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.analytics, color: cyan, size: 30),
-                    SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Water Usage History',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold)),
-                          SizedBox(height: 5),
-                          Text('Monitor your daily water consumption',
-                              style: TextStyle(
-                                  color: Colors.white60, fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.arrow_forward_ios,
-                        color: cyan, size: 16),
-                  ],
-                ),
+              managementCard(
+                Icons.analytics,
+                'Water Usage History',
+                'Monitor your daily water consumption',
               ),
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.notifications_active,
-                        color: cyan, size: 30),
-                    SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Smart Notifications',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold)),
-                          SizedBox(height: 5),
-                          Text('Stay updated about your water tank',
-                              style: TextStyle(
-                                  color: Colors.white60, fontSize: 12)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.arrow_forward_ios,
-                        color: cyan, size: 16),
-                  ],
-                ),
+              managementCard(
+                Icons.notifications_active,
+                'Smart Notifications',
+                'Stay updated about your water tank',
               ),
+
               const SizedBox(height: 25),
               const Center(
                 child: Text(
@@ -282,6 +234,39 @@ class Dashboard extends StatelessWidget {
                 fontWeight: FontWeight.bold,
                 fontSize: 17,
               )),
+        ],
+      ),
+    );
+  }
+
+  Widget managementCard(
+      IconData icon, String title, String subtitle) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: cyan, size: 30),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold)),
+                const SizedBox(height: 5),
+                Text(subtitle,
+                    style: const TextStyle(
+                        color: Colors.white60, fontSize: 12)),
+              ],
+            ),
+          ),
+          const Icon(Icons.arrow_forward_ios,
+              color: cyan, size: 16),
         ],
       ),
     );
